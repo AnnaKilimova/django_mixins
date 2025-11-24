@@ -1,11 +1,11 @@
 ## ⚙️ Installation
 ### 1. Clone the repository
 ```bash
-git clone git@github.com:AnnaKilimova/class_based_views.git
+git clone git@github.com:AnnaKilimova/django_mixins.git
 ```
 ### 2. Navigate to the project folder:
 ```bash
-cd class_based_views
+cd django_starter_app
 ```
 ### 3. Create and activate a virtual environment
 #### For MacOS / Linux:
@@ -60,24 +60,18 @@ DATABASE_PORT=5432
 python manage.py migrate
 ```
 ## 🧩 Task Description
-Rewrite the existing views in the project to CBV, using at least 3 of the following:
-
-- DetailView
-- ListView
-- CreateView
-- UpdateView
-- DeleteView
+Create a mixins.py file in the project and write 10 mixins. Apply at least 3 of them to the views in your application.
 
 ### 🧪 Running Tests
 ```bash
 python manage.py test
 ```
 Tests cover:
-1. Course List View Tests
-2. Course Detail View Tests
-3. Course Creation Tests
-4. Course Update Tests
-5. Course Deletion Tests
+1. List View Tests
+2. Detail View Tests
+3. Create View Tests
+4. Update View Tests
+5. Delete View Tests
 
 ### 🙋‍♂️ Create superuser
 ```bash
