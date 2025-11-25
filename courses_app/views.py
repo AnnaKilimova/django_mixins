@@ -4,122 +4,187 @@ from django.views.generic import ListView, DetailView, CreateView, UpdateView, D
 from .models import Course
 from .forms import CourseForm
 
-# === Module-level description ===
-"""
-Views for the courses app based on Django's generic class-based views.
+from .mixins import (
+    SimpleLoginRequiredMixin,
+    FormValidMessageMixin,
+    AjaxableResponseMixin,
+    QuerysetSearchMixin,
+    PaginateByParamMixin,
+    AddTitleToContextMixin,
+    StaffRequiredMixin,
+    JsonListMixin,
+)
 
-Each view class uses a built-in Django generic view (ListView, DetailView,
-CreateView, UpdateView, DeleteView). Where possible, the default behavior of
-the generic view is relied upon - these defaults are implemented by Django
-itself (Django documentation for ListView, DetailView, CreateView, UpdateView,
-and DeleteView). Class attributes such as `model`, `template_name`, `context_object_name`,
-`form_class`, and `success_url` are set here to customize that built-in behavior.
-"""
 
-class CourseListView(ListView):
+class CourseListView(
+    SimpleLoginRequiredMixin,
+    QuerysetSearchMixin,
+    PaginateByParamMixin,
+    JsonListMixin,
+    ListView,
+):
     """
-    Display a list of Course objects.
+    Displays a list of courses with optional search, pagination control,
+    and JSON output support.
 
-    This view uses Django's built-in ListView which:
-      - Retrieves a queryset of objects (by default `Model.objects.all()` when
-        `model` is provided).
-      - Passes the queryset to the template in the context.
+    How it works:
+        This view extends Django's ListView but adds extra functionality
+        through mixins:
+
+        - SimpleLoginRequiredMixin:
+              Ensures that only authenticated users can access the course list.
+
+        - QuerysetSearchMixin:
+              Enables searching through courses using the `?q=` GET parameter.
+              The search is applied to the fields defined in `search_fields`.
+
+        - PaginateByParamMixin:
+              Allows users to dynamically change page size using `?per_page=`,
+              while falling back to the default `paginate_by` value if not set.
+
+        - JsonListMixin:
+              When the user includes `?format=json`, the view returns a JSON
+              response instead of rendering an HTML template.
+
+    Usage:
+        This view is suitable for dashboards, catalog pages, or API-like
+        endpoints where both HTML and JSON output might be needed.
 
     Attributes:
-      - model: the model this view works with. By setting `model = Course`,
-               ListView will use `Course.objects.all()` as the default queryset
-               unless get_queryset() is overridden.
-      - template_name: the template file that will be rendered.
-      - context_object_name: the name under which the list will be available
-                             in the template (avoids relying on the default
-                             `object_list` name).
-      - ordering: the default ordering applied to the queryset (here newest first).
+        model (Course): The model used for listing.
+        template_name (str): The HTML template to render.
+        context_object_name (str): The context variable for the list.
+        ordering (list): Default sorting order.
+        paginate_by (int): Default number of items per page.
+        search_fields (list): Fields used for text search.
     """
     model = Course
     template_name = 'courses_app/course_list.html'
     context_object_name = 'courses'
     ordering = ['-created_at']
-    
-class CourseDetailView(DetailView):
-    """
-    Display a single Course instance.
+    paginate_by = 10
+    search_fields = ['title', 'description']
 
-    This view uses Django's built-in DetailView which:
-      - Retrieves a single object based on URL kwargs (by default it looks for `pk`
-        or `slug` depending on the URL configuration).
-      - Passes the object to the template context.
+
+class CourseDetailView(SimpleLoginRequiredMixin, AddTitleToContextMixin, DetailView):
+    """
+    Displays detailed information about a single course.
+
+    How it works:
+        - SimpleLoginRequiredMixin:
+              Blocks access for unauthenticated users.
+
+        - AddTitleToContextMixin:
+              Adds `page_title` to the template context, which can be used
+              in layout templates for headers or browser titles.
+
+    Usage:
+        Use this view on a page where users need to see full information
+        about one specific course.
 
     Attributes:
-      - model: the model this view works with. Given `model = Course`, DetailView
-               will search `Course.objects.all()` for the requested object.
-      - template_name: the template file that will be rendered.
-      - context_object_name: the name under which the object will be available
-                             in the template (instead of the default `object`).
+        model (Course): The model to retrieve.
+        template_name (str): HTML template for the course detail.
+        context_object_name (str): Name of the context variable.
+        page_title (str): Static page title added to the context.
     """
     model = Course
     template_name = 'courses_app/course_detail.html'
     context_object_name = 'course'
-    
-class CourseCreateView(CreateView):
-    """
-    Display a form to create a new Course and handle form submission.
+    page_title = 'Course Overview'
 
-    This view uses Django's built-in CreateView which:
-      - Displays an empty form on GET requests.
-      - Validates form input on POST requests and, if valid, creates a new model
-        instance and redirects to `success_url`.
+
+class CourseCreateView(SimpleLoginRequiredMixin, FormValidMessageMixin, AjaxableResponseMixin, CreateView):
+    """
+    Creates a new course using a form, with optional AJAX support and a
+    confirmation message.
+
+    How it works:
+        - SimpleLoginRequiredMixin:
+              Restricts access to authenticated users only.
+
+        - FormValidMessageMixin:
+              Shows `success_message` when the form submission succeeds.
+
+        - AjaxableResponseMixin:
+              When the request is AJAX, the view returns a JSON response
+              instead of redirecting.
+
+    Usage:
+        Use this view when staff or authenticated users need to add new
+        courses via a form, either through regular HTML or AJAX.
 
     Attributes:
-      - model: the model this view will create instances of.
-      - form_class: a Django Form or ModelForm used to render and validate the form.
-                    Using `CourseForm` keeps validation and layout consistent.
-      - template_name: the template used to render the form.
-      - success_url: the URL to redirect to after a successful creation.
+        model (Course): The model being created.
+        form_class (CourseForm): The form used for creation.
+        success_url (str): URL to redirect after successful creation.
+        success_message (str): Message displayed upon success.
     """
     model = Course
     form_class = CourseForm
     template_name = 'courses_app/course_form.html'
     success_url = reverse_lazy('courses:list')
-    
-    
-class CourseUpdateView(UpdateView):
+    success_message = 'Course has been successfully created.'
+
+
+class CourseUpdateView(SimpleLoginRequiredMixin, FormValidMessageMixin, AjaxableResponseMixin, UpdateView):
     """
-    Display a form to update an existing Course and handle form submission.
+    Updates an existing course using a form, with support for AJAX requests
+    and user confirmation messages.
 
-    This view uses Django's built-in UpdateView which:
-      - Looks up the existing object (by `pk` or `slug` from the URL).
-      - Displays a form initialized with that object's data on GET requests.
-      - Validates and saves changes on POST requests, then redirects to `success_url`.
+    How it works:
+        - SimpleLoginRequiredMixin:
+              Only authenticated users may update courses.
 
-    Class attributes (what we set here):
-      - model: the model this view will update instances of.
-      - form_class: the form used for validation and rendering. Reusing CourseForm
-                    keeps the same validation rules as the create form.
-      - template_name: the template used to render the update form.
-      - success_url: the URL to redirect to after a successful update.
+        - FormValidMessageMixin:
+              Adds a success notification after the course is updated.
+
+        - AjaxableResponseMixin:
+              If the request is AJAX, returns JSON instead of performing
+              a standard redirect.
+
+    Usage:
+        Useful for edit pages in dashboards or admin panels where users
+        modify course information.
+
+    Attributes:
+        model (Course): The course being updated.
+        form_class (CourseForm): Form used to update the object.
+        success_url (str): Redirect location after a successful update.
+        success_message (str): Message shown to the user.
     """
     model = Course
     form_class = CourseForm
     template_name = 'courses_app/course_form.html'
     success_url = reverse_lazy('courses:list')
-    
-class CourseDeleteView(DeleteView):
+    success_message = 'Course has been successfully updated.'
+
+
+class CourseDeleteView(SimpleLoginRequiredMixin, StaffRequiredMixin, FormValidMessageMixin, DeleteView):
     """
-    Confirm deletion of a Course and delete it on confirmation.
+    Deletes a course. Access is restricted to staff users, and a success
+    message is displayed after the deletion.
 
-    This view uses Django's built-in DeleteView which:
-      - Renders a confirmation page on GET requests.
-      - Deletes the object on POST requests and redirects to `success_url`.
+    How it works:
+        - SimpleLoginRequiredMixin:
+              Ensures the user is authenticated.
 
-    Class attributes (what we set here):
-      - model: the model this view will delete instances of.
-      - template_name: the confirmation template to render.
-      - success_url: the URL to redirect to after deletion.
+        - StaffRequiredMixin:
+              Allows access only if the user has `is_staff=True`.
+
+        - FormValidMessageMixin:
+              Shows a success message after the course is deleted.
+
+    Usage:
+        Use this view in admin panels or dashboards where only staff users
+        should be able to remove courses.
+
+    Attributes:
+        model (Course): The object to delete.
+        success_url (str): Redirect URL after deletion.
+        success_message (str): Message displayed after successful removal.
     """
     model = Course
     template_name = 'courses_app/course_confirm_delete.html'
     success_url = reverse_lazy('courses:list')
-    
-    
-    
-
+    success_message = 'Course has been successfully deleted.'
